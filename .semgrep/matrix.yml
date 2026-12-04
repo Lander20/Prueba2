@@ -12,3 +12,19 @@ rules:
     paths:
       include: ["app/api/"]
     pattern: console.log(...)
+  - id: matrix-no-eval
+    message: >-
+      No uses eval ni new Function: ejecutan texto como código y, si ese texto viene del
+      usuario (URL, body, headers), cualquiera puede ejecutar código en el servidor (RCE).
+      Parsea el dato (JSON.parse, zod) o usa una tabla de operaciones permitidas.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      cwe: "CWE-95: Eval Injection"
+      owasp: "A03:2021 - Injection"
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: globalThis.eval(...)
+      - pattern: window.eval(...)
+      - pattern: new Function(...)
+      - pattern: Function(...)
