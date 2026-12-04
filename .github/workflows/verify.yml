@@ -29,6 +29,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: AGENTS.md presente
+        run: |
+          if [ ! -s AGENTS.md ]; then
+            echo "::error file=AGENTS.md::Falta AGENTS.md en la raíz del repo. Los agentes lo necesitan para trabajar."
+            exit 1
+          fi
+
       - name: Detectar proyecto Node
         id: detect
         run: |
