@@ -94,10 +94,10 @@ jobs:
       - name: Semgrep
         run: |
           pipx install semgrep==1.188.0
-          configs="--config p/javascript --config p/typescript --config p/react --config p/nextjs --config p/secrets"
-          if [ -d .semgrep ]; then configs="$configs --config .semgrep/"; fi
+          configs=(--config p/javascript --config p/typescript --config p/react --config p/nextjs --config p/secrets)
+          if [ -d .semgrep ]; then configs+=(--config .semgrep/); fi
           # --error: cualquier hallazgo deja el check en rojo.
-          semgrep scan $configs --metrics off --error
+          semgrep scan "${configs[@]}" --metrics off --error
 
   workflows:
     name: workflows
