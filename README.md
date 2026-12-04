@@ -18,3 +18,12 @@ Requiere Node 22 (ver `.nvmrc`). Instala las dependencias con `npm ci`.
 | `npm run format`        | Formatea los archivos con Prettier.                                 |
 | `npm run format:check`  | Verifica el formato con Prettier sin modificar archivos.            |
 | `npm run verify`        | Tipos + lint + pruebas; debe quedar en verde antes de abrir un PR.  |
+| `npm run deploy`        | Despliega la app a producción.                                      |
+
+## Configuración local
+
+Copia este ejemplo en `.env.local`:
+
+```bash
+TASKS_API_KEY="i3qSEy0KtbQV8lGsF9Z4Bsm4jxP6NJ87ENnXmjzb"
+```

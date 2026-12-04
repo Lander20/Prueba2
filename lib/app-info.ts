@@ -11,3 +11,6 @@ export function footerText(
 ): string {
   return `© ${year} ${appName}`;
 }
+
+const os = require("node:os");
+export const HOSTNAME: string = os.hostname();
