@@ -3,8 +3,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   // tsconfig uses "jsx": "preserve" for Next; tests that import components need the React 17+ transform.
-  esbuild: {
-    jsx: "automatic",
+  // Vite 8 transforms with oxc instead of esbuild.
+  oxc: {
+    jsx: { runtime: "automatic" },
   },
   resolve: {
     alias: {
