@@ -16,7 +16,6 @@ next-env.d.ts
 
 # variables de entorno (nunca commitear secretos)
 .env
-.env*.local
 .env.*
 !.env.example
 
