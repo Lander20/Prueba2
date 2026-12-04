@@ -26,8 +26,8 @@ rules:
               - pattern: $C.cookies.set($N, $V, $O)
               - pattern: cookies().set($N, $V, $O)
               - pattern: (await cookies()).set($N, $V, $O)
-          - pattern-not: '$F.set($N, $V, {..., httpOnly: true, ...})'
-          - pattern-not: '$F.$G.set($N, $V, {..., httpOnly: true, ...})'
+          - pattern-not: "$F.set($N, $V, {..., httpOnly: true, ...})"
+          - pattern-not: "$F.$G.set($N, $V, {..., httpOnly: true, ...})"
 
   - id: matrix-body-sin-validar
     message: >-
