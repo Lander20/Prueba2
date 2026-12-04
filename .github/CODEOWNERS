@@ -1,0 +1,5 @@
+# Responsables que deben aprobar los cambios (Capa 3: revisión de CODEOWNERS).
+# Todo el repositorio:
+*                    @Lander20
+# Workflows y despliegue: cambios sensibles, mismo responsable por ahora.
+/.github/            @Lander20

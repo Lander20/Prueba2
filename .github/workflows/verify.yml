@@ -1,0 +1,50 @@
+# Calidad: tipos, lint (convenciones) y pruebas en cada PR a dev y main.
+# Si todavía no existe package.json (repo recién creado), el job pasa en verde
+# con un aviso, para que la regla de rama no bloquee la primera historia.
+name: verify
+
+on:
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Detectar proyecto Node
+        id: detect
+        run: |
+          if [ -f package.json ]; then
+            echo "node=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "node=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No hay package.json todavía; verify se omite."
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.detect.outputs.node == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        if: steps.detect.outputs.node == 'true'
+        run: npm ci
+
+      - name: npm run verify (tipos + lint + pruebas)
+        if: steps.detect.outputs.node == 'true'
+        run: npm run verify
