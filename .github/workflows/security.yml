@@ -98,6 +98,11 @@ jobs:
           if [ -d .semgrep ]; then configs+=(--config .semgrep/); fi
           # --error: cualquier hallazgo deja el check en rojo.
           semgrep scan "${configs[@]}" --metrics off --error
+      - name: Semgrep (avisos, no bloquean)
+        if: ${{ always() && hashFiles('.semgrep-avisos/**') != '' }}
+        run: |
+          # Sin --error: los hallazgos se muestran en el log pero no dejan el check en rojo.
+          semgrep scan --config .semgrep-avisos/ --metrics off
 
   workflows:
     name: workflows
