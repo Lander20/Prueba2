@@ -24,3 +24,6 @@ npm-debug.log*
 
 # sistema
 .DS_Store
+
+# datos locales con información personal (contactos de TT-005); nunca al repo
+/data/
