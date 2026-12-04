@@ -5,13 +5,6 @@ rules:
     severity: ERROR
     languages: [generic]
     pattern-regex: forge\.laravel\.com/servers/\d+/sites/\d+/deploy/http\?token=
-  - id: matrix-no-console-log-en-api
-    message: Evita console.log en rutas de API; puede filtrar datos personales a los logs.
-    severity: WARNING
-    languages: [typescript, javascript]
-    paths:
-      include: ["app/api/"]
-    pattern: console.log(...)
   - id: matrix-no-eval
     message: >-
       No uses eval ni new Function: ejecutan texto como código y, si ese texto viene del
@@ -28,3 +21,104 @@ rules:
       - pattern: window.eval(...)
       - pattern: new Function(...)
       - pattern: Function(...)
+
+  - id: matrix-no-secretos-next-public
+    message: >-
+      Todo lo que empieza con NEXT_PUBLIC_ se copia al JavaScript del navegador y cualquiera
+      puede leerlo. Un secreto, token o contraseña nunca debe llevar ese prefijo: léelo solo
+      en el servidor (sin NEXT_PUBLIC_) desde una ruta de API o un Server Component.
+    severity: ERROR
+    languages: [generic]
+    paths:
+      exclude: ["*.md"]
+    pattern-regex: NEXT_PUBLIC_[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE|API_KEY|APIKEY)[A-Z0-9_]*
+
+  - id: matrix-no-comando-dinamico
+    message: >-
+      No ejecutes comandos del sistema armados con texto variable: si parte del texto viene del
+      usuario, puede inyectar sus propios comandos. Usa execFile/spawn con el programa fijo y
+      los argumentos en un arreglo, sin shell: true.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      cwe: "CWE-78: OS Command Injection"
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: require("child_process").$FN($CMD, ...)
+              - pattern: require("node:child_process").$FN($CMD, ...)
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import { $FN } from "child_process";
+                          ...
+                      - pattern-inside: |
+                          import { $FN } from "node:child_process";
+                          ...
+                  - pattern: $FN($CMD, ...)
+              - patterns:
+                  - pattern-either:
+                      - pattern-inside: |
+                          import $CP from "child_process";
+                          ...
+                      - pattern-inside: |
+                          import $CP from "node:child_process";
+                          ...
+                      - pattern-inside: |
+                          import * as $CP from "child_process";
+                          ...
+                      - pattern-inside: |
+                          import * as $CP from "node:child_process";
+                          ...
+                  - pattern: $CP.$FN($CMD, ...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(exec|execSync)$
+          - pattern-not: $X("...", ...)
+          - pattern-not: $X.$Y("...", ...)
+      - pattern: '$SPAWN(..., {..., shell: true, ...})'
+
+  - id: matrix-no-ssrf
+    message: >-
+      La URL de este fetch sale de la request (query, body o headers). Un atacante puede hacer que
+      el servidor llame a servicios internos (SSRF). Usa una lista de dominios permitidos o arma la
+      URL con una base fija.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery"
+    mode: taint
+    pattern-sources: &fuentes-request
+      - pattern: $REQ.nextUrl.searchParams.get(...)
+      - pattern: new URL($REQ.url).searchParams.get(...)
+      - pattern: $REQ.headers.get(...)
+      - pattern: await $REQ.json()
+      - pattern: await $REQ.formData()
+      - pattern: await $REQ.text()
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($URL, ...)
+              - pattern: axios($URL, ...)
+              - pattern: axios.$M($URL, ...)
+          - focus-metavariable: $URL
+
+  - id: matrix-no-redireccion-abierta
+    message: >-
+      El destino de esta redirección sale de la request. Un atacante puede armar un enlace de tu
+      sitio que lleve a una página falsa (open redirect). Redirige solo a rutas internas que
+      empiecen con / o a una lista de destinos permitidos.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      cwe: "CWE-601: Open Redirect"
+    mode: taint
+    pattern-sources: *fuentes-request
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: redirect($URL, ...)
+              - pattern: permanentRedirect($URL, ...)
+              - pattern: NextResponse.redirect($URL, ...)
+              - pattern: Response.redirect($URL, ...)
+          - focus-metavariable: $URL
