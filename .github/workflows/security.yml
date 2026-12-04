@@ -2,6 +2,8 @@
 #  - secrets:      gitleaks (secretos en el código o en el historial del PR)
 #  - dependencies: dependency review (dependencias nuevas con vulnerabilidades) + npm audit
 #  - codeql:       análisis estático de código JavaScript/TypeScript
+#  - sast:         Semgrep con reglas de la comunidad y las reglas propias de Matrix (.semgrep/)
+#  - workflows:    zizmor y actionlint revisan los propios YAML de GitHub Actions
 # Un hallazgo alto o crítico deja el check en rojo y la regla de rama impide fusionar.
 name: security
 
@@ -80,3 +82,34 @@ jobs:
           languages: javascript-typescript
       - uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         if: steps.detect.outputs.code == 'true'
+
+  sast:
+    name: sast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Semgrep
+        run: |
+          pipx install semgrep==1.188.0
+          configs="--config p/javascript --config p/typescript --config p/react --config p/nextjs --config p/secrets"
+          if [ -d .semgrep ]; then configs="$configs --config .semgrep/"; fi
+          # --error: cualquier hallazgo deja el check en rojo.
+          semgrep scan $configs --metrics off --error
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+      - name: zizmor
+        run: |
+          pipx install zizmor==1.33.1
+          zizmor --min-severity medium .github/workflows
