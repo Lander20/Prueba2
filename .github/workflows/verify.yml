@@ -1,0 +1,99 @@
+# Calidad en cada PR a dev y main:
+#  - verify:      tipos, lint, formato (Prettier), pruebas con cobertura mínima y build
+#  - conventions: formato de commits y del título del PR (Conventional Commits)
+# Mientras no exista package.json (repo recién creado), los pasos de Node se
+# omiten con un aviso para que la regla de rama no bloquee la primera historia.
+# Cada script corre solo si existe en package.json (npm run --if-present).
+name: verify
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: AGENTS.md presente
+        run: |
+          if [ ! -s AGENTS.md ]; then
+            echo "::error file=AGENTS.md::Falta AGENTS.md en la raíz del repo. Los agentes lo necesitan para trabajar."
+            exit 1
+          fi
+
+      - name: Detectar proyecto Node
+        id: detect
+        run: |
+          if [ -f package.json ]; then
+            echo "node=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "node=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No hay package.json todavía; verify se omite."
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.detect.outputs.node == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        if: steps.detect.outputs.node == 'true'
+        run: npm ci
+
+      - name: Tipos + lint + pruebas (npm run verify)
+        if: steps.detect.outputs.node == 'true'
+        run: npm run verify
+
+      - name: Formato (Prettier)
+        if: steps.detect.outputs.node == 'true'
+        run: npm run format:check --if-present
+
+      - name: Pruebas con cobertura mínima
+        if: steps.detect.outputs.node == 'true'
+        # El umbral mínimo se define en la configuración de Vitest (coverage.thresholds).
+        run: npm run test:coverage --if-present
+
+      - name: Build
+        if: steps.detect.outputs.node == 'true'
+        run: npm run build --if-present
+
+  conventions:
+    name: conventions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Título del PR (Conventional Commits)
+        if: github.event_name == 'pull_request'
+        uses: amannn/action-semantic-pull-request@0723387faaf9b38adef4775cd42cfd5155ed6017 # v5.5.3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mensajes de commit (commitlint)
+        if: github.event_name == 'pull_request'
+        uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed # v6.2.1
+        with:
+          configFile: .commitlintrc.json

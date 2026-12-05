@@ -1,0 +1,120 @@
+# Seguridad en cada PR a dev y main:
+#  - secrets:      gitleaks (secretos en el código o en el historial del PR)
+#  - dependencies: dependency review (dependencias nuevas con vulnerabilidades) + npm audit
+#  - codeql:       análisis estático de código JavaScript/TypeScript
+#  - sast:         Semgrep con reglas de la comunidad y las reglas propias de Matrix (.semgrep/)
+#  - workflows:    zizmor y actionlint revisan los propios YAML de GitHub Actions
+# Un hallazgo alto o crítico deja el check en rojo y la regla de rama impide fusionar.
+name: security
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [main]   # línea base de CodeQL para comparar los PR
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependencies:
+    name: dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Dependency review
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        with:
+          fail-on-severity: high
+      - name: npm audit
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --audit-level=high
+          else
+            echo "::notice::No hay package-lock.json todavía; npm audit se omite."
+          fi
+
+  codeql:
+    name: codeql
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Detectar código JS/TS
+        id: detect
+        run: |
+          if git ls-files '*.js' '*.jsx' '*.ts' '*.tsx' '*.mjs' '*.cjs' | grep -q .; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No hay código JS/TS todavía; CodeQL se omite."
+          fi
+      - uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        if: steps.detect.outputs.code == 'true'
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        if: steps.detect.outputs.code == 'true'
+
+  sast:
+    name: sast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Semgrep
+        run: |
+          pipx install semgrep==1.188.0
+          configs=(--config p/javascript --config p/typescript --config p/react --config p/nextjs --config p/secrets)
+          if [ -d .semgrep ]; then configs+=(--config .semgrep/); fi
+          # --error: cualquier hallazgo deja el check en rojo.
+          semgrep scan "${configs[@]}" --metrics off --error
+      - name: Semgrep (avisos, no bloquean)
+        if: ${{ always() && hashFiles('.semgrep-avisos/**') != '' }}
+        run: |
+          # Sin --error: los hallazgos se muestran en el log pero no dejan el check en rojo.
+          semgrep scan --config .semgrep-avisos/ --metrics off
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+      - name: zizmor
+        run: |
+          pipx install zizmor==1.33.1
+          zizmor --min-severity medium .github/workflows

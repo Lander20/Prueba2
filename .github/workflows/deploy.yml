@@ -1,0 +1,103 @@
+# Despliegue (Paso 0, infraestructura; no pasa por Backplane):
+#  1. staging:    dispara el deploy de Forge del sitio de staging y espera que responda.
+#  2. dast:       OWASP ZAP baseline contra staging. Si encuentra alertas, se detiene.
+#  3. production: dispara el deploy de Forge de producción. El environment
+#                 "production" debe tener un reviewer requerido en GitHub, así
+#                 que este job espera la aprobación de una persona.
+# Las URLs de deploy de Forge viven como secreto FORGE_DEPLOY_URL en cada
+# environment (staging y production). Nunca se escriben en el repo.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  STAGING_URL: https://prueba2-dev.afrdigital.cl
+  PRODUCTION_URL: https://prueba2-prod.afrdigital.cl
+
+jobs:
+  staging:
+    name: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: ${{ env.STAGING_URL }}
+    steps:
+      - name: Disparar deploy en Forge (staging)
+        env:
+          FORGE_DEPLOY_URL: ${{ secrets.FORGE_DEPLOY_URL }}
+        run: |
+          if [ -z "$FORGE_DEPLOY_URL" ]; then
+            echo "::error::Falta el secreto FORGE_DEPLOY_URL en el environment staging."
+            exit 1
+          fi
+          curl -fsS -X POST -o /dev/null "$FORGE_DEPLOY_URL"
+      - name: Esperar que staging responda
+        run: |
+          sleep 60
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$STAGING_URL" || true)
+            echo "Intento $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::Staging no respondió 200 a tiempo."
+          exit 1
+
+  dast:
+    name: dast
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: OWASP ZAP baseline contra staging
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: ${{ env.STAGING_URL }}
+          rules_file_name: .zap/rules.tsv
+          fail_action: true
+          allow_issue_writing: false
+          artifact_name: zap-staging
+
+  production:
+    name: production
+    needs: dast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ env.PRODUCTION_URL }}
+    steps:
+      - name: Disparar deploy en Forge (producción)
+        env:
+          FORGE_DEPLOY_URL: ${{ secrets.FORGE_DEPLOY_URL }}
+        run: |
+          if [ -z "$FORGE_DEPLOY_URL" ]; then
+            echo "::error::Falta el secreto FORGE_DEPLOY_URL en el environment production."
+            exit 1
+          fi
+          curl -fsS -X POST -o /dev/null "$FORGE_DEPLOY_URL"
+      - name: Esperar que producción responda
+        run: |
+          sleep 60
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$PRODUCTION_URL" || true)
+            echo "Intento $i: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::Producción no respondió 200 a tiempo."
+          exit 1

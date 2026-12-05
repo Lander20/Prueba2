@@ -1,0 +1,12 @@
+.next
+node_modules
+coverage
+package-lock.json
+next-env.d.ts
+.claude
+
+# Archivos ajenos al esqueleto, mantenidos fuera de esta tarjeta (no se reformatean aquí)
+AGENTS.md
+.github
+.semgrep
+.zap

@@ -1,0 +1,29 @@
+# dependencias
+node_modules/
+
+# Next.js
+.next/
+out/
+build/
+
+# pruebas
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+# lo genera `next typegen` / `next build`
+next-env.d.ts
+
+# variables de entorno (nunca commitear secretos)
+.env
+.env.*
+!.env.example
+
+# logs
+npm-debug.log*
+
+# sistema
+.DS_Store
+
+# datos locales con información personal (contactos de TT-005); nunca al repo
+/data/
