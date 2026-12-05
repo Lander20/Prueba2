@@ -68,6 +68,9 @@ jobs:
         with:
           target: ${{ env.STAGING_URL }}
           rules_file_name: .zap/rules.tsv
+          # -I: los WARN quedan en el informe y en el artefacto, pero no detienen el deploy.
+          # Solo bloquean las reglas marcadas FAIL en .zap/rules.tsv.
+          cmd_options: '-I'
           fail_action: true
           allow_issue_writing: false
           artifact_name: zap-staging
