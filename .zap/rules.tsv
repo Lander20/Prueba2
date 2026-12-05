@@ -1,3 +1,4 @@
 # Reglas de OWASP ZAP baseline (separadas por TAB): <id>	<IGNORE|WARN|FAIL>	<nombre>
-# Por defecto toda alerta detiene el deploy. Para aceptar un riesgo, agrega
-# una línea con el id de la regla, IGNORE y el motivo, y justifícalo en la PR.
+# deploy.yml corre ZAP con -I: por defecto las alertas son WARN, quedan en el
+# informe y no detienen el deploy. Para que una regla bloquee, agrega una línea
+# con su id y FAIL. Para aceptar un riesgo, usa IGNORE y justifícalo en la PR.
