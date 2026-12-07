@@ -1,7 +1,9 @@
 # Despliegue (Paso 0, infraestructura; no pasa por Backplane):
 #  1. staging:    dispara el deploy de Forge del sitio de staging y espera que responda.
-#  2. dast:       OWASP ZAP baseline contra staging. Si encuentra alertas, se detiene.
-#  3. production: dispara el deploy de Forge de producción. El environment
+#  2. e2e:        Playwright (flujos principales) y axe (accesibilidad WCAG 2.1 AA)
+#                 contra staging. Cualquier prueba en rojo detiene el deploy.
+#  3. dast:       OWASP ZAP baseline contra staging. Solo bloquean las reglas FAIL.
+#  4. production: corre solo si e2e y dast quedaron en verde. Dispara el deploy de Forge de producción. El environment
 #                 "production" debe tener un reviewer requerido en GitHub, así
 #                 que este job espera la aprobación de una persona.
 # Las URLs de deploy de Forge viven como secreto FORGE_DEPLOY_URL en cada
@@ -54,6 +56,35 @@ jobs:
           echo "::error::Staging no respondió 200 a tiempo."
           exit 1
 
+  e2e:
+    name: e2e
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+      - name: E2E y accesibilidad (axe) contra staging
+        env:
+          E2E_BASE_URL: ${{ env.STAGING_URL }}
+        run: npm run test:e2e
+      - name: Guardar informe de Playwright
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-staging
+          path: playwright-report/
+          retention-days: 14
+
   dast:
     name: dast
     needs: staging
@@ -77,7 +108,8 @@ jobs:
 
   production:
     name: production
-    needs: dast
+    # Producción solo se promueve si staging pasó E2E, axe y ZAP.
+    needs: [e2e, dast]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
