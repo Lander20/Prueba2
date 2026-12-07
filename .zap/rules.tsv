@@ -1,4 +1,15 @@
 # Reglas de OWASP ZAP baseline (separadas por TAB): <id>	<IGNORE|WARN|FAIL>	<nombre>
 # deploy.yml corre ZAP con -I: por defecto las alertas son WARN, quedan en el
-# informe y no detienen el deploy. Para que una regla bloquee, agrega una línea
-# con su id y FAIL. Para aceptar un riesgo, usa IGNORE y justifícalo en la PR.
+# informe y no detienen el deploy. Las reglas FAIL de abajo bloquean el paso a
+# producción. Para aceptar un riesgo, usa IGNORE y justifícalo en la PR.
+# Cabeceras de seguridad (las define next.config.ts):
+10020	FAIL	Anti-clickjacking Header
+10021	FAIL	X-Content-Type-Options Header Missing
+10035	FAIL	Strict-Transport-Security Header Not Set
+10037	FAIL	Server Leaks Information via X-Powered-By
+10038	FAIL	Content Security Policy (CSP) Header Not Set
+10063	FAIL	Permissions Policy Header Not Set
+# IMPORTANTE: zaproxy/action-baseline solo le pasa este archivo a ZAP (-c) si
+# hay al menos una regla IGNORE. Sin ella, las reglas FAIL se ignoran en silencio.
+# 10109 es informativa (detecta que es una app moderna con JavaScript) y no es un riesgo.
+10109	IGNORE	Modern Web Application
