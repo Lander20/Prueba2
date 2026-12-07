@@ -10,3 +10,5 @@ AGENTS.md
 .github
 .semgrep
 .zap
+test-results
+playwright-report
