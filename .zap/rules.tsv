@@ -9,3 +9,7 @@
 10037	FAIL	Server Leaks Information via X-Powered-By
 10038	FAIL	Content Security Policy (CSP) Header Not Set
 10063	FAIL	Permissions Policy Header Not Set
+# IMPORTANTE: zaproxy/action-baseline solo le pasa este archivo a ZAP (-c) si
+# hay al menos una regla IGNORE. Sin ella, las reglas FAIL se ignoran en silencio.
+# 10109 es informativa (detecta que es una app moderna con JavaScript) y no es un riesgo.
+10109	IGNORE	Modern Web Application
