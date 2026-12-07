@@ -27,3 +27,9 @@ npm-debug.log*
 
 # datos locales con información personal (contactos de TT-005); nunca al repo
 /data/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
